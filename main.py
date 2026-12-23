@@ -7,6 +7,7 @@ from report_aggregator.routes.auth import router as auth_router
 from report_aggregator.routes.scans import router as scans_router
 from report_aggregator.routes.assets import router as assets_router
 from report_aggregator.routes.findings import router as findings_router
+from fastapi.responses import RedirectResponse
 
 app = FastAPI()
 
@@ -30,6 +31,10 @@ app.include_router(auth_router)
 app.include_router(scans_router)
 app.include_router(assets_router)
 app.include_router(findings_router)
+
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse(url="/ui/")
 
 if __name__ == "__main__":
     import uvicorn
