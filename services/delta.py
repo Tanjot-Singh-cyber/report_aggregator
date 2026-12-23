@@ -1,6 +1,9 @@
-from services.deduplicate import calculate_match_score, is_duplicate
-from database import supabase
-
+try:
+    from .deduplicate import calculate_match_score, is_duplicate
+    from ..database import supabase
+except ImportError:
+    from services.deduplicate import calculate_match_score, is_duplicate
+    from database import supabase
 
 
 def find_matching_finding(target_finding, candidate_findings):
@@ -14,7 +17,6 @@ def find_matching_finding(target_finding, candidate_findings):
             return candidate_finding
 
     return None
-
 
 
 def get_previous_scan(asset_id, current_scan_id):
@@ -33,6 +35,7 @@ def get_previous_scan(asset_id, current_scan_id):
         return None
 
     return response.data[0]
+
 
 def get_findings_by_scan(scan_id):
     response = (
@@ -65,7 +68,9 @@ def determine_current_state(current_finding, previous_findings):
         .execute()
     )
 
+    current_finding["status"] = status
     return status
+
 
 def find_resolved_findings(previous_findings, current_findings):
     resolved = []
@@ -84,6 +89,7 @@ def find_resolved_findings(previous_findings, current_findings):
                 .eq("id", previous_finding["id"])
                 .execute()
             )
+            previous_finding["status"] = "resolved"
             resolved.append(previous_finding)
 
     return resolved

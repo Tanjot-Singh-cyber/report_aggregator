@@ -1,85 +1,51 @@
-from fastapi import APIRouter, HTTPException, Depends
-from fastapi.security import OAuth2PasswordRequestForm
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, EmailStr
+from ..database import supabase
 
-from database import supabase
-from schemas.user import UserRegister, UserResponse, TokenResponse
-
-from utils.auth import (
-    get_user_by_email,
-    hash_password,
-    verify_password,
-    create_access_token
-)
+router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-router = APIRouter()
+class LoginPayload(BaseModel):
+    email: EmailStr
+    password: str
 
 
-@router.post("/register", response_model=UserResponse)
-def register_user(user: UserRegister):
+class SignupPayload(BaseModel):
+    email: EmailStr
+    password: str
 
-    existing_user = get_user_by_email(user.email)
 
-    if existing_user:
-        raise HTTPException(
-            status_code=400,
-            detail="Email already exists"
-        )
-
-    hashed_password = hash_password(user.password)
-
-    new_user = {
-        "name": user.name,
-        "email": user.email,
-        "password_hash": hashed_password
-    }
-
-    try:
-        response = (
-            supabase
-            .table("users")
-            .insert(new_user)
-            .execute()
-        )
-    except Exception:
-        raise HTTPException(
-            status_code=500,
-            detail="Internal Server Error"
-        )
-
-    return response.data[0]
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
 
 
 @router.post("/login", response_model=TokenResponse)
-def login_user(
-    user: OAuth2PasswordRequestForm = Depends()
-):
-
-    existing_user = get_user_by_email(user.username)
-
-    if not existing_user:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid Email or Password"
+def login(payload: LoginPayload):
+    try:
+        resp = supabase.auth.sign_in_with_password(
+            {"email": payload.email, "password": payload.password}
         )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"access_token": resp.session.access_token}
 
-    is_verified = verify_password(
-        user.password,
-        existing_user["password_hash"]
-    )
 
-    if not is_verified:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid Email or Password"
+@router.post("/signup", response_model=TokenResponse)
+def signup(payload: SignupPayload):
+    try:
+        resp = supabase.auth.sign_up(
+            {"email": payload.email, "password": payload.password}
         )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
-    access_token = create_access_token(
-        existing_user["id"],
-        existing_user["email"]
+    if resp.session:
+        # Immediate login (email confirmation disabled in Supabase)
+        return {"access_token": resp.session.access_token}
+
+    # No session means email confirmation is required
+    raise HTTPException(
+        status_code=202,
+        detail="Signup successful, please confirm your email before logging in.",
     )
-
-    return {
-        "access_token": access_token,
-        "token_type": "bearer"
-    }

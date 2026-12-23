@@ -31,7 +31,7 @@ def normalize_zap_findings(results):
         parsed_host = urlparse(url)
         host = parsed_host.hostname
         port = parsed_host.port
-        severity = severity_map[result["severity"]]
+        severity = severity_map.get(result.get("severity"), "Informational")
         finding = {
             "host" : host,
             "port" : port,

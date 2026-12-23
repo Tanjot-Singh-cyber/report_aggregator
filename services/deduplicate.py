@@ -1,5 +1,8 @@
 from difflib import SequenceMatcher
-from database import supabase
+try:
+    from ..database import supabase
+except ImportError:
+    from database import supabase
 
 def calculate_match_score(finding_A, finding_B):
     score = 0
@@ -21,8 +24,8 @@ def calculate_match_score(finding_A, finding_B):
 
     similarity = SequenceMatcher(
         None,
-        finding_A["title"].lower(),
-        finding_B["title"].lower()
+        (finding_A.get("title") or "").lower(),
+        (finding_B.get("title") or "").lower()
     ).ratio()
 
     if similarity > 0.7:

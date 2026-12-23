@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Report Aggregator</title>
+    <style>
+        :root {
+            --bg: #f5f7fb;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --text: #1e293b;
+            --muted: #64748b;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 0;
+        }
+        header {
+            background: #0f172a;
+            color: #fff;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        header h1 { margin: 0; font-size: 1.25rem; }
+        .container { max-width: 1120px; margin: 2rem auto; padding: 0 1.25rem; }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1.25rem 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        .auth-card { max-width: 420px; margin: 4rem auto; }
+        h2 { margin-top: 0; font-size: 1.1rem; }
+        label { display: block; margin-top: 0.75rem; font-size: 0.9rem; font-weight: 500; }
+        input, select {
+            width: 100%;
+            padding: 0.55rem 0.7rem;
+            margin-top: 0.3rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 0.95rem;
+        }
+        button {
+            margin-top: 0.85rem;
+            padding: 0.55rem 1rem;
+            border: none;
+            border-radius: 6px;
+            background: var(--primary);
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:hover { background: var(--primary-hover); }
+        button.secondary { background: #475569; }
+        button.secondary:hover { background: #334155; }
+        button.danger { background: #dc2626; margin-top: 0; }
+        button.danger:hover { background: #b91c1c; }
+        .toggle-link {
+            display: inline-block;
+            margin-top: 1rem;
+            color: var(--primary);
+            cursor: pointer;
+            font-size: 0.9rem;
+            text-decoration: underline;
+        }
+        .msg {
+            margin-top: 0.85rem;
+            padding: 0.65rem 0.85rem;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            display: none;
+        }
+        .msg.ok { display: block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+        .msg.err { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .stat-box {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1rem;
+        }
+        .stat-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+        .stat-value { font-size: 1.6rem; font-weight: 700; margin-top: 0.25rem; }
+        .row-2col {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 1.5rem;
+        }
+        .inline-form { display: flex; gap: 0.6rem; align-items: flex-end; flex-wrap: wrap; }
+        .inline-form > div { flex: 1; min-width: 160px; }
+        .toolbar { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; align-items: center; }
+        .toolbar input, .toolbar select { width: auto; min-width: 160px; margin-top: 0; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        th, td { text-align: left; padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border); }
+        th { background: #f8fafc; color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+        .badge {
+            display: inline-block;
+            padding: 0.18rem 0.55rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: capitalize;
+        }
+        .sev-critical { background: #fee2e2; color: #991b1b; }
+        .sev-high { background: #ffedd5; color: #9a3412; }
+        .sev-medium { background: #fef9c3; color: #854d0e; }
+        .sev-low { background: #dbeafe; color: #1e40af; }
+        .sev-info { background: #f1f5f9; color: #475569; }
+        .st-new { background: #dbeafe; color: #1e40af; }
+        .st-continued { background: #fef3c7; color: #92400e; }
+        .st-resolved { background: #dcfce7; color: #166534; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Report Aggregator</h1>
+        <div id="user-bar" style="display:none; gap: 1rem; align-items: center;">
+            <span id="user-email" style="font-size: 0.9rem; color: #cbd5e1;"></span>
+            <button class="danger" onclick="logout()">Logout</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Login -->
+        <div class="card auth-card" id="login-section">
+            <h2>Login</h2>
+            <label>Email <input type="email" id="login-email" placeholder="you@example.com" /></label>
+            <label>Password <input type="password" id="login-pass" /></label>
+            <button onclick="login()">Login</button>
+            <div class="msg" id="login-result"></div>
+            <span class="toggle-link" onclick="showSignup()">Don't have an account? Sign Up</span>
+        </div>
+
+        <!-- Sign Up -->
+        <div class="card auth-card" id="signup-section" style="display:none;">
+            <h2>Sign Up</h2>
+            <label>Email <input type="email" id="signup-email" placeholder="you@example.com" /></label>
+            <label>Password <input type="password" id="signup-pass" /></label>
+            <button onclick="signup()">Create Account</button>
+            <div class="msg" id="signup-result"></div>
+            <span class="toggle-link" onclick="showLogin()">Already have an account? Login</span>
+        </div>
+
+        <!-- Dashboard -->
+        <div id="dashboard-section" style="display:none;">
+            <div class="stats-grid">
+                <div class="stat-box"><div class="stat-label">Assets</div><div class="stat-value" id="stat-assets">0</div></div>
+                <div class="stat-box"><div class="stat-label">Scans</div><div class="stat-value" id="stat-scans">0</div></div>
+                <div class="stat-box"><div class="stat-label">Findings</div><div class="stat-value" id="stat-findings">0</div></div>
+                <div class="stat-box"><div class="stat-label">New</div><div class="stat-value" id="stat-new">0</div></div>
+                <div class="stat-box"><div class="stat-label">Continued</div><div class="stat-value" id="stat-continued">0</div></div>
+                <div class="stat-box"><div class="stat-label">Resolved</div><div class="stat-value" id="stat-resolved">0</div></div>
+            </div>
+
+            <!-- Upload XML -->
+            <div class="card">
+                <h2>Upload XML Report (Nmap / OWASP ZAP)</h2>
+                <div class="inline-form">
+                    <div>
+                        <label>Report File (.xml) <input type="file" id="xml-file" accept=".xml" /></label>
+                    </div>
+                    <div>
+                        <label>Tool
+                            <select id="xml-tool">
+                                <option value="auto">Auto-detect</option>
+                                <option value="nmap">Nmap</option>
+                                <option value="zap">OWASP ZAP</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div>
+                        <button onclick="uploadXml()">Upload &amp; Parse Report</button>
+                    </div>
+                </div>
+                <div class="msg" id="upload-result"></div>
+            </div>
+
+            <!-- Findings Table -->
+            <div class="card">
+                <h2>Findings</h2>
+                <div class="toolbar">
+                    <input type="text" id="filter-search" placeholder="Search title, host, endpoint..." oninput="renderFindings()" />
+                    <select id="filter-severity" onchange="renderFindings()">
+                        <option value="">All Severities</option>
+                        <option value="Critical">Critical</option>
+                        <option value="High">High</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Low">Low</option>
+                        <option value="Informational">Informational</option>
+                    </select>
+                    <select id="filter-status" onchange="renderFindings()">
+                        <option value="">All Statuses</option>
+                        <option value="new">New</option>
+                        <option value="continued">Continued</option>
+                        <option value="resolved">Resolved</option>
+                    </select>
+                    <button class="secondary" style="margin-top:0;" onclick="loadFindings()">Refresh</button>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Title</th>
+                                <th>Host</th>
+                                <th>Port</th>
+                                <th>Endpoint</th>
+                                <th>Severity</th>
+                                <th>CVSS</th>
+                                <th>Status</th>
+                                <th>Scan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="findings-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Assets & Scans -->
+            <div class="row-2col">
+                <div class="card">
+                    <h2>Assets</h2>
+                    <div class="inline-form" style="margin-bottom:1rem;">
+                        <div>
+                            <label>Host (IP / Domain) <input type="text" id="asset-host" placeholder="192.168.1.10" /></label>
+                        </div>
+                        <div><button onclick="createAsset()">Add Asset</button></div>
+                    </div>
+                    <div class="msg" id="asset-msg"></div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>ID</th><th>Host</th><th>Created</th></tr></thead>
+                            <tbody id="assets-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>Scans</h2>
+                    <div class="inline-form" style="margin-bottom:1rem;">
+                        <div>
+                            <label>Asset <select id="scan-asset-id"></select></label>
+                        </div>
+                        <div>
+                            <label>Tool <input type="text" id="scan-tool" value="nmap" /></label>
+                        </div>
+                        <div><button onclick="createScan()">Add Scan</button></div>
+                    </div>
+                    <div class="msg" id="scan-msg"></div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>ID</th><th>Asset ID</th><th>Tool</th><th>Created</th></tr></thead>
+                            <tbody id="scans-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js?v=5"></script>
+</body>
+</html>
